@@ -1,0 +1,39 @@
+# Smoke-test for agentsploit/agentsploit@v1 as an external consumer would use it.
+# Installs AgentSploit from PyPI via the published Action, scans a local stdio
+# MCP server, and keeps the report as an artifact. fail-on is `none` so the job
+# stays green even though the target is deliberately vulnerable - we only want
+# to prove the Action runs end-to-end and detects something.
+name: AgentSploit action smoke-test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan the local MCP server
+        id: agentsploit
+        uses: agentsploit/agentsploit@v1
+        with:
+          target: stdio://./server.py
+          fail-on: none
+
+      - name: Show findings count
+        env:
+          FINDINGS: ${{ steps.agentsploit.outputs.findings-count }}
+        run: echo "AgentSploit reported $FINDINGS finding(s)."
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentsploit-sarif
+          path: ${{ steps.agentsploit.outputs.sarif-file }}
